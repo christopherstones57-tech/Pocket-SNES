@@ -1,4 +1,5 @@
 node_modules/
 dist/
+windows/web/
 *.log
 .DS_Store

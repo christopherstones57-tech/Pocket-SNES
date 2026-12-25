@@ -47,6 +47,7 @@ function wireEvents() {
 
   document.getElementById("help-btn").addEventListener("click", () => openSheet(buildControlsSheet()));
   controllerChip.addEventListener("click", () => openSheet(buildControlsSheet()));
+  document.getElementById("windows-link").addEventListener("click", downloadWindowsApp);
 
   // Drag and drop straight onto the page.
   let dragDepth = 0;
@@ -360,4 +361,55 @@ function watchControllers() {
   window.addEventListener("gamepaddisconnected", show);
   show();
   setInterval(show, 2000);
+}
+
+/* ---------- Windows app ---------- */
+
+// Web views on a phone often can't save a file they are pointed at, but they
+// can hand a File to the share sheet ("Save to Files"). So the exe is fetched
+// as bytes and shared, with a normal download link as the fallback.
+const WINDOWS_APP_URL = "https://raw.githubusercontent.com/christopherstones57-tech/Pocket-SNES/downloads/Pocket-SNES-windows-x64.exe";
+let windowsAppFile = null;
+
+async function downloadWindowsApp() {
+  try {
+    if (!windowsAppFile) {
+      toast("Fetching the Windows app…");
+      const res = await fetch(WINDOWS_APP_URL, { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const blob = await res.blob();
+      windowsAppFile = new File([blob], "Pocket-SNES-windows-x64.exe", {
+        type: "application/vnd.microsoft.portable-executable"
+      });
+    }
+    await shareWindowsApp(windowsAppFile);
+  } catch (err) {
+    console.error(err);
+    if (err && err.name === "AbortError") return;
+    if (err && err.name === "NotAllowedError") {
+      toast("Tap Windows app again to save it");
+      return;
+    }
+    toast("Couldn't fetch the Windows app — check your connection", true);
+  }
+}
+
+async function shareWindowsApp(file) {
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    await navigator.share({
+      files: [file],
+      title: "Pocket SNES for Windows",
+      text: "Pocket SNES launcher for Windows"
+    });
+    return;
+  }
+  // Desktop browsers: a plain download.
+  const url = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = file.name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }

@@ -23,7 +23,7 @@ A Super Nintendo emulator you can carry around. Import your own ROM files, pick 
 - `player.html` — the player; EmulatorJS is loaded from its CDN and takes over the game area
 - `js/` — library storage (IndexedDB), ROM header reader, UI helpers, player glue, and a tiny built-in demo cartridge
 - `css/app.css` — all styles
-- `electron/` — desktop shell used for the Windows build
+- `windows/` — the tiny Go launcher that embeds the app and opens it in its own window on Windows
 - `.github/workflows/windows-build.yml` — builds the Windows `.exe` on GitHub Actions
 
 ## Running
@@ -32,7 +32,14 @@ Any static file server pointed at the repo root works (for example `python3 -m h
 
 ### Windows build
 
-`npm install && npm run dist` produces a portable `Pocket-SNES-<version>-win-x64.exe`. The GitHub Actions workflow does the same on a Windows runner and attaches the exe to a release.
+The launcher in `windows/` embeds `index.html`, `player.html`, `css/` and `js/`, serves them on `http://127.0.0.1:17830` and opens that in an Edge app window (or your default browser). The exe is a few megabytes, since it uses the browser that is already on the PC. To build it by hand:
+
+```
+mkdir -p windows/web && cp -r index.html player.html css js windows/web/
+cd windows && go build -ldflags "-H=windowsgui -s -w" -o Pocket-SNES-windows-x64.exe .
+```
+
+The GitHub Actions workflow does the same and attaches the exe to the `windows-latest` release.
 
 ## Credits and licence
 

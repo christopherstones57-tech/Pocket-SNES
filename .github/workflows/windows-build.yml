@@ -14,21 +14,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-go@v5
         with:
-          node-version: 20
+          go-version: "1.22"
 
-      - name: Install dependencies
-        run: npm install
+      - name: Copy the web app into the launcher
+        shell: bash
+        run: |
+          set -e
+          mkdir -p windows/web
+          cp -r index.html player.html css js windows/web/
 
-      - name: Build the portable Windows exe
-        run: npm run dist
+      - name: Build the Pocket SNES launcher exe
+        shell: bash
+        run: |
+          set -e
+          mkdir -p dist
+          cd windows
+          go build -trimpath -ldflags "-H=windowsgui -s -w" -o ../dist/Pocket-SNES-windows-x64.exe .
 
       - name: Upload the exe as a run artifact
         uses: actions/upload-artifact@v4
         with:
           name: Pocket-SNES-windows
-          path: dist/*.exe
+          path: dist/Pocket-SNES-windows-x64.exe
 
       - name: Attach the exe to the latest Windows release
         if: github.ref == 'refs/heads/main'
@@ -36,26 +45,26 @@ jobs:
         with:
           tag_name: windows-latest
           name: Pocket SNES for Windows (latest)
-          body: Portable Windows build of Pocket SNES, rebuilt from the main branch.
-          files: dist/*.exe
+          body: Pocket SNES for Windows — a small launcher that opens the emulator in its own window. Rebuilt from the main branch.
+          files: dist/Pocket-SNES-windows-x64.exe
           make_latest: true
 
-      # raw.githubusercontent.com serves this branch with CORS, which lets a
-      # browser (the GameJolt upload form, for instance) fetch the exe directly.
+      # raw.githubusercontent.com serves this branch with CORS, which lets the
+      # app (and the GameJolt upload form) fetch the exe straight from a browser.
       - name: Publish the exe on the downloads branch
         if: github.ref == 'refs/heads/main'
         shell: bash
         run: |
           set -e
           mkdir -p "$RUNNER_TEMP/dl"
-          cp dist/*.exe "$RUNNER_TEMP/dl/"
+          cp dist/Pocket-SNES-windows-x64.exe "$RUNNER_TEMP/dl/"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git config user.name "github-actions[bot]"
           git checkout --orphan downloads
           git rm -rf --cached . > /dev/null 2>&1 || true
           find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           cp "$RUNNER_TEMP/dl/"* .
-          printf 'Pocket SNES for Windows — latest portable build from the main branch.\n' > README.md
+          printf 'Pocket SNES for Windows — latest build from the main branch.\n' > README.md
           git add -A
           git commit -m "Windows build from ${GITHUB_SHA}"
           git push --force origin downloads

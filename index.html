@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Pocket SNES</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<div class="shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2.5" y="7" width="19" height="10.5" rx="4"/>
+          <path d="M7 12.2h3M8.5 10.7v3"/>
+          <circle cx="16" cy="11.2" r="1.05" fill="#fff" stroke="none"/>
+          <circle cx="18.1" cy="13.3" r="1.05" fill="#fff" stroke="none"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>Pocket SNES</h1>
+        <span class="sub" id="library-count">Super Nintendo</span>
+      </div>
+    </div>
+    <button class="icon-btn" id="controller-chip" aria-label="Controller status" title="Controller status">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6.5 8.5h11a3.5 3.5 0 0 1 3.5 3.5v3a3 3 0 0 1-5.4 1.8l-.7-.9a2 2 0 0 0-1.6-.8h-2.6a2 2 0 0 0-1.6.8l-.7.9A3 3 0 0 1 3 15v-3a3.5 3.5 0 0 1 3.5-3.5Z"/>
+        <path d="M7.8 12.4h2M8.8 11.4v2"/>
+        <circle cx="15.6" cy="11.9" r=".9" fill="currentColor" stroke="none"/>
+        <circle cx="17.4" cy="13.6" r=".9" fill="currentColor" stroke="none"/>
+      </svg>
+    </button>
+    <button class="icon-btn" id="import-btn" aria-label="Import a ROM">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M12 5v14M5 12h14"/>
+      </svg>
+    </button>
+  </header>
+
+  <div class="toolbar hidden" id="toolbar">
+    <label class="search" for="search-input">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>
+      </svg>
+      <input id="search-input" type="search" placeholder="Search your games" autocomplete="off" spellcheck="false">
+    </label>
+  </div>
+
+  <main id="library"></main>
+
+  <footer class="footer hidden" id="footer">
+    <span id="storage-note"></span>
+    <div class="footer-links">
+      <button id="help-btn">Controls</button>
+      <button id="import-link">Import ROM</button>
+    </div>
+  </footer>
+</div>
+
+<input type="file" id="file-input" accept=".sfc,.smc,.swc,.fig,.bin,.zip,.7z,.rar,.gz,.srm" multiple hidden>
+
+<div class="scrim hidden" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+  <div class="sheet-grip"></div>
+  <div id="sheet-body"></div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="drop-target" id="drop-target">Drop ROM files to import</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+# Pocket SNES
+
+A Super Nintendo emulator you can carry around. Import your own ROM files, pick one and play — with touch controls, a keyboard, or any connected gamepad. Everything stays on the device: ROMs, saves and save states are kept in the browser's IndexedDB and never leave it.
+
+## What it does
+
+- **Import your own ROMs.** Tap *Import ROMs* (or drop files onto the page). Accepts `.sfc`, `.smc`, `.swc`, `.fig`, `.bin` and `.zip` / `.7z` / `.rar` archives. The cartridge title is read from the SNES header when it's valid, otherwise from the file name; you can rename anything in your library.
+- **Play.** Snes9x (via [EmulatorJS](https://emulatorjs.org)) runs in WebAssembly. Start with the big *Play* button, then use the menu inside the game for save states, fast-forward, rewind, shaders, screenshots and full controller remapping.
+- **Controllers and touch.** On a phone or tablet the SNES pad is drawn on screen (d-pad, X/Y/A/B, L/R, Start/Select). A Bluetooth/USB gamepad is picked up automatically the moment it is connected and a button is pressed — no setup needed. Keyboard works too.
+- **Battery saves.** In-game SRAM saves are written to the emulator's file system (IndexedDB) and come back the next time you play a game.
+
+## Controls
+
+| System | D-pad | Face buttons | Shoulders | Start / Select |
+| --- | --- | --- | --- | --- |
+| Touch | on-screen d-pad | X Y / A B | L R | centre buttons |
+| Keyboard | arrow keys | Z = A, X = B, A = X, S = Y | Q, E | Enter, V |
+| Gamepad | d-pad / left stick | face buttons | LB, RB | Start, Back |
+
+## Files
+
+- `index.html` — the library
+- `player.html` — the player; EmulatorJS is loaded from its CDN and takes over the game area
+- `js/` — library storage (IndexedDB), ROM header reader, UI helpers, player glue, and a tiny built-in demo cartridge
+- `css/app.css` — all styles
+- `electron/` — desktop shell used for the Windows build
+- `.github/workflows/windows-build.yml` — builds the Windows `.exe` on GitHub Actions
+
+## Running
+
+Any static file server pointed at the repo root works (for example `python3 -m http.server`). The emulator core itself is fetched from the EmulatorJS CDN on first play and cached by the browser afterwards.
+
+### Windows build
+
+`npm install && npm run dist` produces a portable `Pocket-SNES-<version>-win-x64.exe`. The GitHub Actions workflow does the same on a Windows runner and attaches the exe to a release.
+
+## Credits and licence
+
+- [EmulatorJS](https://github.com/EmulatorJS/EmulatorJS) (GPL-3.0) and the Snes9x libretro core do the emulation; they are loaded from the EmulatorJS CDN at runtime.
+- No games are included. Use ROMs you own. The “demo cartridge” is a small program assembled by `js/demo-rom.js`.

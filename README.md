@@ -31,6 +31,12 @@ A Super Nintendo emulator you can carry around. Import your own ROM files, pick 
 
 Any static file server pointed at the repo root works (for example `python3 -m http.server`). The emulator core itself is fetched from the EmulatorJS CDN on first play and cached by the browser afterwards.
 
+## Where to play
+
+- Browser app: https://christopherstones57-tech.github.io/Pocket-SNES/
+- GameJolt: https://gamejolt.com/games/pocket-snes/1136967
+- Windows `.exe` and browser `.zip`: attached to the `windows-latest` release and published on the `downloads` branch
+
 ### Windows build
 
 The launcher in `windows/` embeds `index.html`, `player.html`, `css/` and `js/`, serves them on `http://127.0.0.1:17830` and opens that in an Edge app window (or your default browser). The exe is a few megabytes, since it uses the browser that is already on the PC. To build it by hand:

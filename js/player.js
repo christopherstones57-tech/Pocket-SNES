@@ -85,6 +85,7 @@ function bootEmulator(game) {
     loading.classList.add("hidden");
     watchAudioClock();
   };
+  window.requestAnimationFrame(watchLeftStick);
 
   // Some in-app web views never let a Web Audio context leave "suspended".
   // EmulatorJS drives its frame loop off the audio clock, so it would freeze
@@ -127,6 +128,64 @@ function bootEmulator(game) {
       fail("The emulator didn't start. Check your connection and try again.");
     }
   }, 20000);
+}
+
+/* ---------- Left stick to D-pad ---------- */
+
+// EmulatorJS sends a controller's D-pad buttons to the console's D-pad, but its
+// thumbsticks go to analog axes that the SNES core never reads, so a controller
+// could only steer with its D-pad. Drive the SNES D-pad from the left stick too.
+const STICK_THRESHOLD = 0.5;
+const emulatedDirections = new Map(); // "player:button" -> last value sent
+
+function padButtonHeld(pad, index) {
+  const b = pad.buttons && pad.buttons[index];
+  return !!(b && (b.pressed || (typeof b.value === "number" && b.value > 0.5)));
+}
+
+function playerForGamepad(emulator, pad) {
+  const selection = emulator.frontend && emulator.frontend.gamepadSelection;
+  if (Array.isArray(selection)) {
+    const found = selection.indexOf((pad.id || "") + "_" + pad.index);
+    if (found >= 0) return found;
+  }
+  // Fall back to player 1 if EmulatorJS hasn't assigned the pad to a slot.
+  return pad.index === 0 ? 0 : -1;
+}
+
+function setEmulatedButton(emulator, player, button, down) {
+  const key = player + ":" + button;
+  if (!!emulatedDirections.get(key) === !!down) return;
+  emulatedDirections.set(key, !!down);
+  try {
+    emulator.gameManager.simulateInput(player, button, down ? 1 : 0);
+  } catch (e) { /* the emulator may be shutting down */ }
+}
+
+function watchLeftStick() {
+  window.requestAnimationFrame(watchLeftStick);
+  const emulator = window.EJS_emulator;
+  if (!emulator || !emulator.gameManager || !emulator.started) return;
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  const seen = new Set();
+  for (const pad of pads) {
+    if (!pad || !pad.connected) continue;
+    const player = playerForGamepad(emulator, pad);
+    if (player < 0) continue;
+    seen.add(player);
+    const x = pad.axes && pad.axes.length ? Number(pad.axes[0]) || 0 : 0;
+    const y = pad.axes && pad.axes.length > 1 ? Number(pad.axes[1]) || 0 : 0;
+    setEmulatedButton(emulator, player, 4, y <= -STICK_THRESHOLD || padButtonHeld(pad, 12)); // up
+    setEmulatedButton(emulator, player, 5, y >= STICK_THRESHOLD || padButtonHeld(pad, 13));  // down
+    setEmulatedButton(emulator, player, 6, x <= -STICK_THRESHOLD || padButtonHeld(pad, 14)); // left
+    setEmulatedButton(emulator, player, 7, x >= STICK_THRESHOLD || padButtonHeld(pad, 15));  // right
+  }
+  // Release directions of a controller that went away so nothing stays held.
+  for (const key of Array.from(emulatedDirections.keys())) {
+    const player = Number(key.split(":")[0]);
+    if (seen.has(player) || !emulatedDirections.get(key)) continue;
+    setEmulatedButton(emulator, player, Number(key.split(":")[1]), false);
+  }
 }
 
 function stripExtension(name) {

@@ -21,7 +21,7 @@ A Super Nintendo emulator you can carry around. Import your own ROM files, pick 
 
 - `index.html` — the library
 - `player.html` — the player; EmulatorJS is loaded from its CDN and takes over the game area
-- `js/` — library storage (IndexedDB), ROM header reader, UI helpers, player glue, and a tiny built-in demo cartridge
+- `js/` — library storage (IndexedDB), ROM header reader, UI helpers and player glue
 - `css/app.css` — all styles
 - `windows/` — the tiny Go launcher that embeds the app and opens it in its own window on Windows
 - `.github/workflows/windows-build.yml` — builds the Windows `.exe` and the browser `.zip` on GitHub Actions
@@ -51,4 +51,4 @@ The GitHub Actions workflow does the same and attaches the exe to the `windows-l
 ## Credits and licence
 
 - [EmulatorJS](https://github.com/EmulatorJS/EmulatorJS) (GPL-3.0) and the Snes9x libretro core do the emulation; they are loaded from the EmulatorJS CDN at runtime.
-- No games are included. Use ROMs you own. The “demo cartridge” is a small program assembled by `js/demo-rom.js`.
+- No games or ROMs are included. Import your own. Use ROMs you own.

@@ -3,14 +3,12 @@
 // the Library and Controls pills sit above it as fixed overlays.
 
 import { getGame, markPlayed } from "./db.js";
-import { buildDemoRom } from "./demo-rom.js";
 import { toast, openSheet, closeSheet, h, buildControlsSheet } from "./ui.js";
 
 const EJS_DATA_PATH = "https://cdn.emulatorjs.org/stable/data/";
 
 const params = new URLSearchParams(location.search);
 const gameId = Number(params.get("id"));
-const demoMode = params.get("demo") === "1";
 const loading = document.getElementById("loading");
 const loadingText = document.getElementById("loading-text");
 
@@ -32,24 +30,14 @@ init();
 
 async function init() {
   let game;
-  if (demoMode) {
-    const rom = buildDemoRom();
-    game = {
-      id: 0,
-      title: "Pocket SNES Demo",
-      fileName: "pocket-snes-demo.sfc",
-      data: rom.buffer
-    };
-  } else {
-    if (!gameId) return fail("No game was chosen.");
-    try {
-      game = await getGame(gameId);
-    } catch (err) {
-      console.error(err);
-      return fail("Could not open the library on this device.");
-    }
-    if (!game || !game.data) return fail("That game is no longer in your library.");
+  if (!gameId) return fail("No game was chosen.");
+  try {
+    game = await getGame(gameId);
+  } catch (err) {
+    console.error(err);
+    return fail("Could not open the library on this device.");
   }
+  if (!game || !game.data) return fail("That game is no longer in your library.");
 
   document.title = `${game.title} — Pocket SNES`;
   loadingText.textContent = `Loading ${game.title}…`;

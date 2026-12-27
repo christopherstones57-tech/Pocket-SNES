@@ -2,7 +2,6 @@
 
 import { listGames, addGame, deleteGame, clearGames, renameGame, markPlayed } from "./db.js";
 import { parseRomHeader, titleFromFileName } from "./snes-header.js";
-import { buildDemoRom } from "./demo-rom.js";
 import { toast, openSheet, closeSheet, h, icon, formatSize, timeAgo, buildControlsSheet } from "./ui.js";
 
 const ROM_EXTENSIONS = ["sfc", "smc", "swc", "fig", "bin", "gd3", "gd7", "dx2", "bs", "zip", "7z", "rar"];
@@ -247,30 +246,10 @@ function emptyState() {
         icon('<path d="M12 5v14M5 12h14"/>', { strokeWidth: 2 }),
         "Import ROMs"
       ),
-      h("button", { class: "ghost-btn", text: "Import a folder", onclick: () => openPicker(folderInput) }),
-      h("button", { class: "ghost-btn", text: "Try the demo cartridge", onclick: addDemo })
+      h("button", { class: "ghost-btn", text: "Import a folder", onclick: () => openPicker(folderInput) })
     ),
     h("div", { class: "formats", text: ".sfc  .smc  .swc  .fig  .zip  folders" })
   );
-}
-
-async function addDemo() {
-  let id = 0;
-  try {
-    const rom = buildDemoRom();
-    id = await addGame({
-      title: "Pocket SNES Demo",
-      fileName: "pocket-snes-demo.sfc",
-      size: rom.byteLength,
-      addedAt: Date.now(),
-      lastPlayedAt: 0
-    }, rom.buffer);
-  } catch (err) {
-    // Even if the library can't store it, the demo can still be played
-    // straight from the player page.
-    console.error(err);
-  }
-  window.location.href = id ? `player.html?id=${id}` : "player.html?demo=1";
 }
 
 function initialsFor(title) {

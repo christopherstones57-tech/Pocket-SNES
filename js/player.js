@@ -3,11 +3,14 @@
 // the Library and Controls pills sit above it as fixed overlays.
 
 import { getGame, markPlayed } from "./db.js";
+import { buildDemoRom } from "./demo-rom.js";
 import { toast, openSheet, closeSheet, h, buildControlsSheet } from "./ui.js";
 
 const EJS_DATA_PATH = "https://cdn.emulatorjs.org/stable/data/";
 
-const gameId = Number(new URLSearchParams(location.search).get("id"));
+const params = new URLSearchParams(location.search);
+const gameId = Number(params.get("id"));
+const demoMode = params.get("demo") === "1";
 const loading = document.getElementById("loading");
 const loadingText = document.getElementById("loading-text");
 
@@ -28,19 +31,29 @@ document.addEventListener("keydown", (e) => {
 init();
 
 async function init() {
-  if (!gameId) return fail("No game was chosen.");
   let game;
-  try {
-    game = await getGame(gameId);
-  } catch (err) {
-    console.error(err);
-    return fail("Could not open the library on this device.");
+  if (demoMode) {
+    const rom = buildDemoRom();
+    game = {
+      id: 0,
+      title: "Pocket SNES Demo",
+      fileName: "pocket-snes-demo.sfc",
+      data: rom.buffer
+    };
+  } else {
+    if (!gameId) return fail("No game was chosen.");
+    try {
+      game = await getGame(gameId);
+    } catch (err) {
+      console.error(err);
+      return fail("Could not open the library on this device.");
+    }
+    if (!game || !game.data) return fail("That game is no longer in your library.");
   }
-  if (!game || !game.data) return fail("That game is no longer in your library.");
 
   document.title = `${game.title} — Pocket SNES`;
   loadingText.textContent = `Loading ${game.title}…`;
-  markPlayed(game.id).catch(() => {});
+  if (game.id) markPlayed(game.id).catch(() => {});
 
   bootEmulator(game);
 }
@@ -144,13 +157,22 @@ function padButtonHeld(pad, index) {
 }
 
 function playerForGamepad(emulator, pad) {
-  const selection = emulator.frontend && emulator.frontend.gamepadSelection;
+  const selection = emulator.gamepadSelection;
   if (Array.isArray(selection)) {
     const found = selection.indexOf((pad.id || "") + "_" + pad.index);
     if (found >= 0) return found;
   }
-  // Fall back to player 1 if EmulatorJS hasn't assigned the pad to a slot.
-  return pad.index === 0 ? 0 : -1;
+  return -1;
+}
+
+function connectedPads() {
+  try {
+    // Safari can hand back a non-iterable GamepadList; Array.from handles both.
+    const list = navigator.getGamepads ? navigator.getGamepads() : [];
+    return list ? Array.from(list) : [];
+  } catch (e) {
+    return [];
+  }
 }
 
 function setEmulatedButton(emulator, player, button, down) {
@@ -166,12 +188,19 @@ function watchLeftStick() {
   window.requestAnimationFrame(watchLeftStick);
   const emulator = window.EJS_emulator;
   if (!emulator || !emulator.gameManager || !emulator.started) return;
-  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  const pads = connectedPads();
   const seen = new Set();
   for (const pad of pads) {
-    if (!pad || !pad.connected) continue;
-    const player = playerForGamepad(emulator, pad);
-    if (player < 0) continue;
+    if (!pad || pad.connected === false) continue;
+    let player = playerForGamepad(emulator, pad);
+    if (player < 0) {
+      // EmulatorJS hasn't assigned this pad to a slot yet; give it the first
+      // free player slot so the stick still works right away.
+      player = 0;
+      while (player < 4 && seen.has(player)) player++;
+      if (player > 3) continue;
+    }
+    if (seen.has(player)) continue;
     seen.add(player);
     const x = pad.axes && pad.axes.length ? Number(pad.axes[0]) || 0 : 0;
     const y = pad.axes && pad.axes.length > 1 ? Number(pad.axes[1]) || 0 : 0;

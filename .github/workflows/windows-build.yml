@@ -23,7 +23,7 @@ jobs:
         run: |
           set -e
           mkdir -p windows/web
-          cp -r index.html player.html css js windows/web/
+          cp -r index.html player.html css js favicon.png apple-touch-icon.png windows/web/
 
       - name: Build the Pocket SNES launcher exe
         shell: bash
@@ -33,38 +33,52 @@ jobs:
           cd windows
           go build -trimpath -ldflags "-H=windowsgui -s -w" -o ../dist/Pocket-SNES-windows-x64.exe .
 
+      - name: Build the browser app zip
+        shell: pwsh
+        run: |
+          if (-not (Test-Path dist)) { New-Item -ItemType Directory -Path dist | Out-Null }
+          Compress-Archive -Path index.html,player.html,css,js,favicon.png,apple-touch-icon.png -DestinationPath dist/Pocket-SNES-browser.zip -Force
+
       - name: Upload the exe as a run artifact
         uses: actions/upload-artifact@v4
         with:
           name: Pocket-SNES-windows
           path: dist/Pocket-SNES-windows-x64.exe
 
-      - name: Attach the exe to the latest Windows release
+      - name: Upload the browser app as a run artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pocket-SNES-browser
+          path: dist/Pocket-SNES-browser.zip
+
+      - name: Attach the builds to the latest Windows release
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: windows-latest
           name: Pocket SNES for Windows (latest)
-          body: Pocket SNES for Windows — a small launcher that opens the emulator in its own window. Rebuilt from the main branch.
-          files: dist/Pocket-SNES-windows-x64.exe
+          body: Pocket SNES for Windows — a small launcher that opens the emulator in its own window — and the browser build as a zip. Rebuilt from the main branch.
+          files: |
+            dist/Pocket-SNES-windows-x64.exe
+            dist/Pocket-SNES-browser.zip
           make_latest: true
 
       # raw.githubusercontent.com serves this branch with CORS, which lets the
-      # app (and the GameJolt upload form) fetch the exe straight from a browser.
-      - name: Publish the exe on the downloads branch
+      # app (and the GameJolt upload form) fetch the builds straight from a browser.
+      - name: Publish the builds on the downloads branch
         if: github.ref == 'refs/heads/main'
         shell: bash
         run: |
           set -e
           mkdir -p "$RUNNER_TEMP/dl"
-          cp dist/Pocket-SNES-windows-x64.exe "$RUNNER_TEMP/dl/"
+          cp dist/Pocket-SNES-windows-x64.exe dist/Pocket-SNES-browser.zip "$RUNNER_TEMP/dl/"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git config user.name "github-actions[bot]"
           git checkout --orphan downloads
           git rm -rf --cached . > /dev/null 2>&1 || true
           find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           cp "$RUNNER_TEMP/dl/"* .
-          printf 'Pocket SNES for Windows — latest build from the main branch.\n' > README.md
+          printf 'Pocket SNES — latest Windows exe and browser build from the main branch.\n' > README.md
           git add -A
-          git commit -m "Windows build from ${GITHUB_SHA}"
+          git commit -m "Windows and browser builds from ${GITHUB_SHA}"
           git push --force origin downloads

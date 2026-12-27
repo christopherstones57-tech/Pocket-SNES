@@ -14,6 +14,7 @@ const toolbar = document.getElementById("toolbar");
 const footer = document.getElementById("footer");
 const searchInput = document.getElementById("search-input");
 const fileInput = document.getElementById("file-input");
+const folderInput = document.getElementById("folder-input");
 const dropTarget = document.getElementById("drop-target");
 const countLabel = document.getElementById("library-count");
 const storageNote = document.getElementById("storage-note");
@@ -33,11 +34,17 @@ async function init() {
 /* ---------- Events ---------- */
 
 function wireEvents() {
-  document.getElementById("import-btn").addEventListener("click", () => fileInput.click());
-  document.getElementById("import-link").addEventListener("click", () => fileInput.click());
+  document.getElementById("import-btn").addEventListener("click", () => openPicker(fileInput));
+  document.getElementById("import-link").addEventListener("click", () => openPicker(fileInput));
+  document.getElementById("import-folder-btn").addEventListener("click", () => openPicker(folderInput));
+  document.getElementById("import-folder-link").addEventListener("click", () => openPicker(folderInput));
   fileInput.addEventListener("change", () => {
     if (fileInput.files && fileInput.files.length) importFiles(fileInput.files);
     fileInput.value = "";
+  });
+  folderInput.addEventListener("change", () => {
+    if (folderInput.files && folderInput.files.length) importFiles(folderInput.files, { folder: true });
+    folderInput.value = "";
   });
 
   searchInput.addEventListener("input", () => {
@@ -87,27 +94,45 @@ function hasFiles(e) {
   return e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files");
 }
 
+function openPicker(input) {
+  input.value = "";
+  input.click();
+}
+
 /* ---------- Import ---------- */
 
-async function importFiles(fileList) {
-  const files = Array.from(fileList);
+async function importFiles(fileList, opts) {
+  const options = opts || {};
+  const all = Array.from(fileList).filter((file) => !isJunkFile(file));
+  const files = options.folder
+    ? all.filter((file) => ROM_EXTENSIONS.includes(extensionOf(file.name)))
+    : all;
+
+  if (files.length === 0) {
+    toast(options.folder ? "No SNES ROMs found in that folder" : "No ROM files selected", true);
+    return;
+  }
+
   let added = 0;
   let skipped = 0;
+  let index = 0;
 
   for (const file of files) {
-    const ext = (file.name.split(".").pop() || "").toLowerCase();
+    index++;
+    if (files.length > 1) toast(`Importing ${index} of ${files.length}…`);
+    const ext = extensionOf(file.name);
     if (!ROM_EXTENSIONS.includes(ext)) {
-      toast(`"${file.name}" isn't a ROM file (expected .sfc, .smc or .zip)`, true);
+      if (!options.folder) toast(`"${file.name}" isn't a ROM file (expected .sfc, .smc or .zip)`, true);
       skipped++;
       continue;
     }
     if (file.size < MIN_SIZE) {
-      toast(`"${file.name}" looks too small to be a SNES ROM`, true);
+      if (!options.folder) toast(`"${file.name}" looks too small to be a SNES ROM`, true);
       skipped++;
       continue;
     }
     if (file.size > MAX_SIZE) {
-      toast(`"${file.name}" is larger than any SNES ROM`, true);
+      if (!options.folder) toast(`"${file.name}" is larger than any SNES ROM`, true);
       skipped++;
       continue;
     }
@@ -128,13 +153,27 @@ async function importFiles(fileList) {
       added++;
     } catch (err) {
       console.error(err);
-      toast(`Couldn't import "${file.name}"`, true);
+      if (!options.folder) toast(`Couldn't import "${file.name}"`, true);
       skipped++;
     }
   }
 
   if (added > 0) await refresh();
-  if (added > 0 && skipped === 0) toast(added === 1 ? "Game imported" : `${added} games imported`);
+  if (added > 0 && skipped === 0) {
+    toast(added === 1 ? "Game imported" : `${added} games imported`);
+  } else if (options.folder) {
+    toast(added > 0 ? `${added} imported, ${skipped} skipped` : "No SNES ROMs found in that folder", added === 0);
+  }
+}
+
+function extensionOf(name) {
+  return (name.split(".").pop() || "").toLowerCase();
+}
+
+function isJunkFile(file) {
+  const rel = file.webkitRelativePath || file.name || "";
+  if (!rel) return true;
+  return rel.split("/").some((part) => !part || part.startsWith(".") || part === "__MACOSX");
 }
 
 async function titleFor(file, ext, data) {
@@ -201,33 +240,36 @@ function emptyState() {
       )
     ),
     h("h2", { text: "Your library is empty" }),
-    h("p", { text: "Import the SNES ROMs you own — a single .sfc or .smc file, or a .zip — and they stay on this device. Nothing is uploaded anywhere." }),
+    h("p", { text: "Import the SNES ROMs you own — single files, a whole folder of games, or a .zip — and they stay on this device. Nothing is uploaded anywhere." }),
     h("div", { class: "empty-actions" },
-      h("button", { class: "primary-btn", onclick: () => fileInput.click() },
+      h("button", { class: "primary-btn", onclick: () => openPicker(fileInput) },
         icon('<path d="M12 5v14M5 12h14"/>', { strokeWidth: 2 }),
         "Import ROMs"
       ),
+      h("button", { class: "ghost-btn", text: "Import a folder", onclick: () => openPicker(folderInput) }),
       h("button", { class: "ghost-btn", text: "Try the demo cartridge", onclick: addDemo })
     ),
-    h("div", { class: "formats", text: ".sfc  .smc  .swc  .fig  .zip" })
+    h("div", { class: "formats", text: ".sfc  .smc  .swc  .fig  .zip  folders" })
   );
 }
 
 async function addDemo() {
+  let id = 0;
   try {
     const rom = buildDemoRom();
-    const id = await addGame({
+    id = await addGame({
       title: "Pocket SNES Demo",
       fileName: "pocket-snes-demo.sfc",
       size: rom.byteLength,
       addedAt: Date.now(),
       lastPlayedAt: 0
     }, rom.buffer);
-    window.location.href = `player.html?id=${id}`;
   } catch (err) {
+    // Even if the library can't store it, the demo can still be played
+    // straight from the player page.
     console.error(err);
-    toast("Couldn't add the demo cartridge", true);
   }
+  window.location.href = id ? `player.html?id=${id}` : "player.html?demo=1";
 }
 
 function initialsFor(title) {

@@ -4,9 +4,9 @@ A Super Nintendo emulator you can carry around. Import your own ROM files, pick 
 
 ## What it does
 
-- **Import your own ROMs.** Tap *Import ROMs* (or drop files onto the page). Accepts `.sfc`, `.smc`, `.swc`, `.fig`, `.bin` and `.zip` / `.7z` / `.rar` archives. The cartridge title is read from the SNES header when it's valid, otherwise from the file name; you can rename anything in your library.
+- **Import your own ROMs.** Tap *Import ROMs* (or drop files onto the page) for one or many files at once, or *Import a folder* to pull in every ROM in a folder and its subfolders in one go. Accepts `.sfc`, `.smc`, `.swc`, `.fig`, `.bin` and `.zip` / `.7z` / `.rar` archives. The cartridge title is read from the SNES header when it's valid, otherwise from the file name; you can rename anything in your library.
 - **Play.** Snes9x (via [EmulatorJS](https://emulatorjs.org)) runs in WebAssembly. Start with the big *Play* button, then use the menu inside the game for save states, fast-forward, rewind, shaders, screenshots and full controller remapping.
-- **Controllers and touch.** On a phone or tablet the SNES pad is drawn on screen (d-pad, X/Y/A/B, L/R, Start/Select). A Bluetooth/USB gamepad is picked up automatically the moment it is connected and a button is pressed — no setup needed. Keyboard works too.
+- **Controllers and touch.** On a phone or tablet the SNES pad is drawn on screen (d-pad, X/Y/A/B, L/R, Start/Select). A Bluetooth/USB gamepad is picked up automatically the moment it is connected and a button is pressed — no setup needed. Both the d-pad and the left stick steer the game. Keyboard works too.
 - **Battery saves.** In-game SRAM saves are written to the emulator's file system (IndexedDB) and come back the next time you play a game.
 
 ## Controls
@@ -15,7 +15,7 @@ A Super Nintendo emulator you can carry around. Import your own ROM files, pick 
 | --- | --- | --- | --- | --- |
 | Touch | on-screen d-pad | X Y / A B | L R | centre buttons |
 | Keyboard | arrow keys | Z = A, X = B, A = X, S = Y | Q, E | Enter, V |
-| Gamepad | d-pad / left stick | face buttons | LB, RB | Start, Back |
+| Gamepad | d-pad or left stick | face buttons | LB, RB | Start, Back |
 
 ## Files
 
@@ -24,7 +24,8 @@ A Super Nintendo emulator you can carry around. Import your own ROM files, pick 
 - `js/` — library storage (IndexedDB), ROM header reader, UI helpers, player glue, and a tiny built-in demo cartridge
 - `css/app.css` — all styles
 - `windows/` — the tiny Go launcher that embeds the app and opens it in its own window on Windows
-- `.github/workflows/windows-build.yml` — builds the Windows `.exe` on GitHub Actions
+- `.github/workflows/windows-build.yml` — builds the Windows `.exe` and the browser `.zip` on GitHub Actions
+- `.github/workflows/pages.yml` — publishes the browser app to GitHub Pages
 
 ## Running
 

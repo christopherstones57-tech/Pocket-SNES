@@ -37,6 +37,12 @@
         <circle cx="17.4" cy="13.6" r=".9" fill="currentColor" stroke="none"/>
       </svg>
     </button>
+    <button class="icon-btn" id="import-folder-btn" aria-label="Import a folder of ROMs" title="Import a folder">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3.5 7.8a2 2 0 0 1 2-2h3.4l1.8 2h7.8a2 2 0 0 1 2 2v7.4a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/>
+        <path d="M12 11.4v4.4M9.8 13.6h4.4"/>
+      </svg>
+    </button>
     <button class="icon-btn" id="import-btn" aria-label="Import a ROM">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
         <path d="M12 5v14M5 12h14"/>
@@ -60,12 +66,14 @@
     <div class="footer-links">
       <button id="windows-link">Windows app</button>
       <button id="help-btn">Controls</button>
+      <button id="import-folder-link">Import folder</button>
       <button id="import-link">Import ROM</button>
     </div>
   </footer>
 </div>
 
-<input type="file" id="file-input" accept=".sfc,.smc,.swc,.fig,.bin,.zip,.7z,.rar,.gz,.srm" multiple hidden>
+<input type="file" id="file-input" class="file-input" accept=".sfc,.smc,.swc,.fig,.bin,.zip,.7z,.rar,.gz,.srm" multiple>
+<input type="file" id="folder-input" class="file-input" webkitdirectory directory multiple>
 
 <div class="scrim hidden" id="scrim"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">

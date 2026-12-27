@@ -58,6 +58,20 @@ input {
 a { color: var(--accent); }
 
 .hidden { display: none !important; }
+
+/* File pickers stay rendered (not display:none) so iOS web views open them
+   when the visible import buttons call .click() on them. */
+.file-input {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 .sr-only {
   position: absolute;
   width: 1px; height: 1px;
@@ -478,9 +492,12 @@ a { color: var(--accent); }
   transform: translateY(102%);
   transition: transform 0.24s cubic-bezier(0.22, 0.8, 0.25, 1);
   box-shadow: 0 -18px 50px rgba(0, 0, 0, 0.6);
+  /* The closed sheet is invisible but still laid out: never let it swallow
+     taps meant for the page underneath (especially on wide screens). */
+  pointer-events: none;
 }
 
-.sheet.open { transform: translateY(0); }
+.sheet.open { transform: translateY(0); pointer-events: auto; }
 
 .sheet-grip {
   width: 38px;

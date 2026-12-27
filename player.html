@@ -11,6 +11,20 @@
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   #game { position: fixed; inset: 0; }
+  /* A big, easy-to-hit Play button on the emulator's start screen. */
+  #game .ejs_start_button {
+    position: absolute !important;
+    left: 50% !important;
+    top: 50% !important;
+    bottom: auto !important;
+    transform: translate(-50%, -50%) !important;
+    min-width: 230px;
+    height: 78px;
+    line-height: 78px;
+    padding: 0 50px;
+    font-size: 29px;
+    border-radius: 42px;
+  }
 </style>
 </head>
 <body class="player-body">

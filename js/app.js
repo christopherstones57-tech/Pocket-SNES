@@ -1,6 +1,6 @@
 // The library page: import ROMs, browse them, launch the player.
 
-import { listGames, addGame, deleteGame, renameGame, markPlayed } from "./db.js";
+import { listGames, addGame, deleteGame, clearGames, renameGame, markPlayed } from "./db.js";
 import { parseRomHeader, titleFromFileName } from "./snes-header.js";
 import { buildDemoRom } from "./demo-rom.js";
 import { toast, openSheet, closeSheet, h, icon, formatSize, timeAgo, buildControlsSheet } from "./ui.js";
@@ -55,6 +55,7 @@ function wireEvents() {
   document.getElementById("help-btn").addEventListener("click", () => openSheet(buildControlsSheet()));
   controllerChip.addEventListener("click", () => openSheet(buildControlsSheet()));
   document.getElementById("windows-link").addEventListener("click", downloadWindowsApp);
+  document.getElementById("delete-all-link").addEventListener("click", deleteAllFlow);
 
   // Drag and drop straight onto the page.
   let dragDepth = 0;
@@ -381,6 +382,32 @@ function deleteFlow(game) {
           closeSheet();
           await refresh();
           toast("Game deleted");
+        } }),
+        h("button", { class: "sheet-btn", text: "Cancel", onclick: closeSheet })
+      )
+    );
+  });
+}
+
+function deleteAllFlow() {
+  const count = games.length;
+  if (!count) return;
+  openSheet((body) => {
+    body.append(
+      h("h3", { text: `Delete all ${count === 1 ? "game" : `${count} games`}?` }),
+      h("p", { class: "sheet-sub", text: "Every game in your library will be removed from this device. You can import the ROMs again later." }),
+      h("div", { class: "sheet-actions" },
+        h("button", { class: "sheet-btn danger", text: "Delete all", onclick: async () => {
+          try {
+            await clearGames();
+          } catch (err) {
+            console.error(err);
+            toast("Couldn't delete the games", true);
+            return;
+          }
+          closeSheet();
+          await refresh();
+          toast("All games deleted");
         } }),
         h("button", { class: "sheet-btn", text: "Cancel", onclick: closeSheet })
       )

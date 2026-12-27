@@ -457,6 +457,7 @@ a { color: var(--accent); }
 .footer-links { display: flex; gap: 16px; }
 .footer-links button { color: var(--muted); font-size: 12.5px; }
 .footer-links button:active { color: var(--text); }
+.footer-links button.danger { color: #ff8a80; }
 
 /* ---------- Sheets (modals) ---------- */
 

@@ -89,6 +89,16 @@ export function deleteGame(id) {
   }));
 }
 
+export function clearGames() {
+  return openDB().then((db) => new Promise((resolve, reject) => {
+    const t = db.transaction([META, BLOBS], "readwrite");
+    t.objectStore(META).clear();
+    t.objectStore(BLOBS).clear();
+    t.oncomplete = () => resolve(true);
+    t.onerror = () => reject(t.error);
+  }));
+}
+
 export function renameGame(id, title) {
   return updateMeta(id, (game) => { game.title = title; });
 }

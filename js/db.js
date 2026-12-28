@@ -21,7 +21,10 @@ function openDB() {
       }
     };
     req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onerror = () => {
+      dbPromise = null;
+      reject(req.error);
+    };
   });
   return dbPromise;
 }
@@ -71,10 +74,16 @@ export function addGame(meta, data) {
     const addReq = t.objectStore(META).add(meta);
     addReq.onsuccess = () => {
       newId = addReq.result;
-      t.objectStore(BLOBS).put({ id: newId, data });
+      try {
+        t.objectStore(BLOBS).put({ id: newId, data });
+      } catch (err) {
+        try { t.abort(); } catch (e) { /* already finishing */ }
+        reject(err);
+      }
     };
     t.oncomplete = () => resolve(newId);
-    t.onerror = () => reject(t.error);
+    t.onerror = () => reject(t.error || new Error("Couldn't save the game"));
+    t.onabort = () => reject(t.error || new Error("Saving the game was interrupted"));
   }));
 }
 
@@ -86,6 +95,7 @@ export function deleteGame(id) {
     t.objectStore(BLOBS).delete(key);
     t.oncomplete = () => resolve(true);
     t.onerror = () => reject(t.error);
+    t.onabort = () => reject(t.error || new Error("The library write was interrupted"));
   }));
 }
 
@@ -96,6 +106,7 @@ export function clearGames() {
     t.objectStore(BLOBS).clear();
     t.oncomplete = () => resolve(true);
     t.onerror = () => reject(t.error);
+    t.onabort = () => reject(t.error || new Error("Clearing the library was interrupted"));
   }));
 }
 
@@ -123,5 +134,6 @@ function updateMeta(id, mutate) {
     };
     t.oncomplete = () => resolve(true);
     t.onerror = () => reject(t.error);
+    t.onabort = () => reject(t.error || new Error("The library update was interrupted"));
   }));
 }

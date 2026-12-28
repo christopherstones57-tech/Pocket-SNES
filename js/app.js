@@ -12,8 +12,6 @@ const library = document.getElementById("library");
 const toolbar = document.getElementById("toolbar");
 const footer = document.getElementById("footer");
 const searchInput = document.getElementById("search-input");
-const fileInput = document.getElementById("file-input");
-const folderInput = document.getElementById("folder-input");
 const dropTarget = document.getElementById("drop-target");
 const countLabel = document.getElementById("library-count");
 const storageNote = document.getElementById("storage-note");
@@ -21,6 +19,7 @@ const controllerChip = document.getElementById("controller-chip");
 
 let games = [];
 let query = "";
+let importQueue = Promise.resolve();
 
 init();
 
@@ -28,23 +27,16 @@ async function init() {
   wireEvents();
   await refresh();
   watchControllers();
+  ensurePersistentStorage();
 }
 
 /* ---------- Events ---------- */
 
 function wireEvents() {
-  document.getElementById("import-btn").addEventListener("click", () => openPicker(fileInput));
-  document.getElementById("import-link").addEventListener("click", () => openPicker(fileInput));
-  document.getElementById("import-folder-btn").addEventListener("click", () => openPicker(folderInput));
-  document.getElementById("import-folder-link").addEventListener("click", () => openPicker(folderInput));
-  fileInput.addEventListener("change", () => {
-    if (fileInput.files && fileInput.files.length) importFiles(fileInput.files);
-    fileInput.value = "";
-  });
-  folderInput.addEventListener("change", () => {
-    if (folderInput.files && folderInput.files.length) importFiles(folderInput.files, { folder: true });
-    folderInput.value = "";
-  });
+  document.getElementById("import-btn").addEventListener("click", () => pickFiles(false));
+  document.getElementById("import-link").addEventListener("click", () => pickFiles(false));
+  document.getElementById("import-folder-btn").addEventListener("click", () => pickFiles(true));
+  document.getElementById("import-folder-link").addEventListener("click", () => pickFiles(true));
 
   searchInput.addEventListener("input", () => {
     query = searchInput.value.trim().toLowerCase();
@@ -77,7 +69,10 @@ function wireEvents() {
     e.preventDefault();
     dragDepth = 0;
     dropTarget.classList.remove("on");
-    if (e.dataTransfer && e.dataTransfer.files.length) importFiles(e.dataTransfer.files);
+    if (e.dataTransfer && e.dataTransfer.files.length) {
+      const files = Array.from(e.dataTransfer.files);
+      importQueue = importQueue.then(() => importFiles(files)).catch((err) => console.error(err));
+    }
   });
 
   document.addEventListener("keydown", (e) => {
@@ -94,9 +89,54 @@ function hasFiles(e) {
   return e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files");
 }
 
-function openPicker(input) {
-  input.value = "";
+// Each pick gets its own file input, and the input stays in the document
+// until every file it handed us has been read. iOS Safari ties access to the
+// picked files to the input element; clearing or removing it too early makes
+// the later files in a folder import fail to open.
+function pickFiles(folder) {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.multiple = true;
+  input.className = "file-input";
+  input.setAttribute("aria-hidden", "true");
+  input.tabIndex = -1;
+  if (folder) {
+    input.setAttribute("webkitdirectory", "");
+    input.setAttribute("directory", "");
+  } else {
+    input.accept = ".sfc,.smc,.swc,.fig,.bin,.zip,.7z,.rar,.gz,.srm";
+  }
+
+  input.addEventListener("change", () => {
+    const files = Array.from(input.files || []);
+    if (!files.length) {
+      input.remove();
+      return;
+    }
+    // Run imports one after another so two picks never fight over the
+    // progress toast or the library, and keep this input alive until its
+    // import has finished reading every file.
+    const job = importQueue.then(() => importFiles(files, { folder }));
+    importQueue = job.catch((err) => console.error(err));
+    job.then(
+      () => input.remove(),
+      (err) => { console.error(err); input.remove(); }
+    );
+  });
+  input.addEventListener("cancel", () => input.remove(), { once: true });
+
+  document.body.append(input);
   input.click();
+}
+
+async function ensurePersistentStorage() {
+  try {
+    if (!navigator.storage || !navigator.storage.persist) return;
+    if (navigator.storage.persisted && await navigator.storage.persisted()) return;
+    await navigator.storage.persist();
+  } catch (err) {
+    // Persistence is a hint to the browser; imports still work without it.
+  }
 }
 
 /* ---------- Import ---------- */
@@ -113,8 +153,23 @@ async function importFiles(fileList, opts) {
     return;
   }
 
+  ensurePersistentStorage();
+
+  // Remember what is already in the library so importing a folder again
+  // doesn't pile up duplicate copies of the same games.
+  const known = new Set();
+  try {
+    for (const game of await listGames()) {
+      known.add(`${game.fileName}|${game.size}`);
+    }
+  } catch (err) {
+    console.error(err);
+  }
+
   let added = 0;
+  let duplicates = 0;
   let skipped = 0;
+  let outOfSpace = false;
   let index = 0;
 
   for (const file of files) {
@@ -137,8 +192,14 @@ async function importFiles(fileList, opts) {
       continue;
     }
 
+    const signature = `${file.name}|${file.size}`;
+    if (known.has(signature)) {
+      duplicates++;
+      continue;
+    }
+
     try {
-      const data = await file.arrayBuffer();
+      const data = await readFileBytes(file);
       const title = await titleFor(file, ext, data);
       const id = await addGame({
         title,
@@ -150,19 +211,50 @@ async function importFiles(fileList, opts) {
       // A placeholder File name so EmulatorJS can pick the right extension
       // for archives, keeping the filename for the ROM itself irrelevant.
       if (!id) throw new Error("could not be saved");
+      known.add(signature);
       added++;
     } catch (err) {
       console.error(err);
+      if (err && err.name === "QuotaExceededError") outOfSpace = true;
       if (!options.folder) toast(`Couldn't import "${file.name}"`, true);
       skipped++;
     }
   }
 
   if (added > 0) await refresh();
-  if (added > 0 && skipped === 0) {
-    toast(added === 1 ? "Game imported" : `${added} games imported`);
-  } else if (options.folder) {
-    toast(added > 0 ? `${added} imported, ${skipped} skipped` : "No SNES ROMs found in that folder", added === 0);
+
+  if (added > 0) {
+    const parts = [];
+    if (duplicates > 0) parts.push(`${duplicates} already in library`);
+    if (skipped > 0) parts.push(outOfSpace ? `${skipped} skipped (storage full)` : `${skipped} skipped`);
+    if (parts.length === 0) toast(added === 1 ? "Game imported" : `${added} games imported`);
+    else toast(`${added} imported, ${parts.join(", ")}`, outOfSpace);
+    return;
+  }
+  if (duplicates > 0 && skipped === 0) {
+    toast(duplicates === 1 ? "Already in your library" : `${duplicates} already in your library`);
+    return;
+  }
+  if (options.folder) {
+    const parts = [];
+    if (duplicates > 0) parts.push(`${duplicates} already in library`);
+    if (skipped > 0) parts.push(outOfSpace ? `${skipped} skipped (storage full)` : `${skipped} skipped`);
+    toast(`Nothing new imported — ${parts.join(", ")}`, true);
+    return;
+  }
+  if (skipped > 0) {
+    toast(outOfSpace ? "Storage is full" : `Couldn't import ${skipped === 1 ? "the file" : `${skipped} files`}`, true);
+  }
+}
+
+// A file picked on iOS can briefly fail to open; try once more before
+// giving up on it.
+async function readFileBytes(file) {
+  try {
+    return await file.arrayBuffer();
+  } catch (err) {
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    return await file.arrayBuffer();
   }
 }
 
@@ -242,11 +334,11 @@ function emptyState() {
     h("h2", { text: "Your library is empty" }),
     h("p", { text: "Import the SNES ROMs you own — single files, a whole folder of games, or a .zip — and they stay on this device. Nothing is uploaded anywhere." }),
     h("div", { class: "empty-actions" },
-      h("button", { class: "primary-btn", onclick: () => openPicker(fileInput) },
+      h("button", { class: "primary-btn", onclick: () => pickFiles(false) },
         icon('<path d="M12 5v14M5 12h14"/>', { strokeWidth: 2 }),
         "Import ROMs"
       ),
-      h("button", { class: "ghost-btn", text: "Import a folder", onclick: () => openPicker(folderInput) })
+      h("button", { class: "ghost-btn", text: "Import a folder", onclick: () => pickFiles(true) })
     ),
     h("div", { class: "formats", text: ".sfc  .smc  .swc  .fig  .zip  folders" })
   );
